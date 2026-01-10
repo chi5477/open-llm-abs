@@ -2,7 +2,7 @@
 
 ## Session 記錄
 ```bash
-# 待補
+codex resume 019b9cb4-79d5-7100-9c59-ecce4ed215d5
 ```
 
 ## 目的

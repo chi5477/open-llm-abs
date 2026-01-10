@@ -55,4 +55,4 @@ ollama pull qwen2.5:7b
 - 待補
 
 ## 參考連結
-- 待補
+https://docs.ollama.com/
