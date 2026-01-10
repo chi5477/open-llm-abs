@@ -61,6 +61,41 @@ Is there something I can help you with, or would you like to chat?
 ollama pull qwen2.5:7b
 ```
 
+
+往下測對外服務
+
+curl http://127.0.0.1:11434/api/tags
+確認ollama是否預設監聽，期望回答model list
+
+{"models":[{"name":"qwen:latest","model":"qwen:latest","modified_at":"2026-01-09T06:17:10.890785345Z","size":2330093361,"digest":"d53d04290064542e5f12ccfb0055785b7751264dc6bbb06c04c559c57e07496a","details":{"parent_model":"","format":"gguf","family":"qwen2","families":["qwen2"],"parameter_size":"4B","quantization_level":"Q4_0"}},{"name":"qwen2.5:7b","model":"qwen2.5:7b","modified_at":"2026-01-09T02:46:40.660218179Z","size":4683087332,"digest":"845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e","details":{"parent_model":"","format":"gguf","family":"qwen2","families":["qwen2"],"parameter_size":"7.6B","quantization_level":"Q4_K_M"}},{"name":"llama3.1:8b","model":"llama3.1:8b","modified_at":"2026-01-09T02:42:49.389532961Z","size":4920753328,"digest":"46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e","details":{"parent_model":"","format":"gguf","family":"llama","families":["llama"],"parameter_size":"8.0B","quantization_level":"Q4_K_M"}}]}
+
+建立防火牆開放11434，而因為筆者是後來才建立，因此要重新apply terraform，理論上在測驗的同學不須執行此步驟
+terraform plan (此步驟理論上只會看到建立firewall)
+terraform apply
+檢查一下(都有targetTags:- llm-internal就OKK)
+gcloud compute firewall-rules describe allow-ollama-11434
+gcloud compute instances list --filter="tags.items:llm-internal" --format="table(name, zone, tags.items)"
+
+因為ollama預設
+ss -lntp | grep 11434
+LISTEN 0 4096 127.0.0.1:11434
+
+因此我們要開ollama聽外部ip
+sudo systemctl edit ollama
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+然後重開
+sudo systemctl daemon-reexec
+sudo systemctl restart ollama
+
+
+看一下VM的IP(要在VM內)
+curl ifconfig.me
+測一下
+curl http://<剛剛顯示的VM IP>:11434/api/tags
+一樣回傳model list就搞定
+
+
 ### 成功判斷
 - Ollama 服務可啟動且無錯誤訊息
 - 能成功拉取並執行 `llama3.1:8b`

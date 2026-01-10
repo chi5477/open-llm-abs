@@ -21,4 +21,21 @@ resource "google_compute_instance" "llm_cpu" {
   scheduling {
     automatic_restart   = true
   }
+
+  lifecycle {
+    ignore_changes = [metadata["ssh-keys"]]
+  }
+}
+
+resource "google_compute_firewall" "allow_ollama_11434" {
+  name    = "allow-ollama-11434"
+  network = "default"
+
+  allow {
+    protocol = "tcp"
+    ports    = ["11434"]
+  }
+
+  source_ranges = ["0.0.0.0/0"]
+  target_tags   = ["llm-internal"]
 }
