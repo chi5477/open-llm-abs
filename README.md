@@ -11,7 +11,7 @@ codex resume 019b9cb4-79d5-7100-9c59-ecce4ed215d5
 
 ## 實驗總覽
 - [01-gce-ollama：GCE + Ollama 建立開源 LLM（Lab 01）](./01-gce-ollama/README.md)
-- [02-structured-outputs：Structured Outputs 比較實驗（Lab 02）](./02-structured-outputs/README.md)
+- [02-structured-outputs：Ollama Structured Outputs 實驗（Lab 02）](./02-structured-outputs/README.md)
 
 ## 共通前置條件
 - 可用的雲端帳號與計費方式
