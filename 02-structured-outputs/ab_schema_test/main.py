@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 import time
 import requests
 from jsonschema import validate, ValidationError
@@ -92,19 +94,45 @@ def is_valid_json(text):
     except (json.JSONDecodeError, ValidationError):
         return False, None
 
+LOG_DIR = Path(__file__).parent / "log"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _write_log(label: str, idx: int, payload: dict):
+    fname = LOG_DIR / f"{label.lower()}_{idx:03d}.json"
+    try:
+        with fname.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
 def run(label, use_schema_in_prompt, n=20):
     ok = 0
     total_ms = 0.0
-    for _ in trange(n, desc=label):
+    for i in trange(n, desc=label):
         try:
             content, elapsed = call_ollama(base_prompt, use_schema_in_prompt)
             valid, _ = is_valid_json(content)
+            _write_log(label, i, {
+                "label": label,
+                "index": i,
+                "use_schema_in_prompt": use_schema_in_prompt,
+                "elapsed_ms": round(elapsed * 1000.0, 1),
+                "valid": bool(valid),
+                "raw": content,
+            })
             if valid:
                 ok += 1
                 total_ms += elapsed * 1000.0
-        except Exception:
+        except Exception as e:
             # 計作失敗
-            pass
+            _write_log(label, i, {
+                "label": label,
+                "index": i,
+                "use_schema_in_prompt": use_schema_in_prompt,
+                "error": str(e),
+            })
     avg_ms = (total_ms / ok) if ok else None
     return ok, n, avg_ms
 
