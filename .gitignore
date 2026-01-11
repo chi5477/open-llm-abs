@@ -4,3 +4,37 @@
 **/terraform.tfstate
 **/terraform.tfstate.backup
 **/terraform.tfvars
+
+# Python
+**/.venv/
+**/__pycache__/
+**/*.pyc
+
+# Logs
+**/log/
+*.log
+
+# Env files
+.env
+.env.*
+!.env.example
+
+# Test & tooling caches
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Build artifacts
+dist/
+build/
+
+# Node (in case)
+node_modules/
