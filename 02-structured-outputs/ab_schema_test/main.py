@@ -147,6 +147,7 @@ if __name__ == "__main__":
     sub = parser.add_subparsers(dest="cmd")
     ipsp = sub.add_parser("ip", help="set VM public IP or host")
     ipsp.add_argument("host", help="VM public IP or hostname (e.g., 1.2.3.4)")
+    ipsp.add_argument("-n", type=int, help="runs per group")
     parser.add_argument("-n", type=int, default=3, help="runs per group")
     args = parser.parse_args()
 

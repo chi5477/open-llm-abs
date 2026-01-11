@@ -113,8 +113,10 @@ if __name__ == "__main__":
     sub = parser.add_subparsers(dest="cmd")
     ipsp = sub.add_parser("ip", help="set VM public IP or host")
     ipsp.add_argument("host", help="VM public IP or hostname (e.g., 1.2.3.4)")
+    ipsp.add_argument("-n", type=int, help="runs")
     parser.add_argument("-n", type=int, default=5, help="runs")
     args = parser.parse_args()
 
     cli = make_client(args.host) if args.cmd == "ip" else make_client()
-    run("openai-compat", n=args.n)
+    runs = args.n if getattr(args, "n", None) else (args.n)
+    run("openai-compat", n=runs)
