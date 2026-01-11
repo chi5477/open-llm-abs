@@ -75,4 +75,6 @@ uv run main.py -n 5
 - 待補
 
 ## 參考連結
-- 待補
+- Ollama Structured Outputs：https://docs.ollama.com/capabilities/structured-outputs
+- Ollama OpenAI Compatibility：https://docs.ollama.com/api/openai-compatibility
+- OpenAI Structured Outputs Guide：https://platform.openai.com/docs/guides/structured-outputs
