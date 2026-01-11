@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import time
 import requests
+import sys
+import argparse
 from jsonschema import validate, ValidationError
 from tqdm import trange
 
@@ -137,8 +139,22 @@ def run(label, use_schema_in_prompt, n=20):
     return ok, n, avg_ms
 
 if __name__ == "__main__":
-    a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=3)
-    b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=3)
+    parser = argparse.ArgumentParser(description="AB test for Ollama structured outputs")
+    sub = parser.add_subparsers(dest="cmd")
+    ipsp = sub.add_parser("ip", help="set VM public IP or host")
+    ipsp.add_argument("host", help="VM public IP or hostname (e.g., 1.2.3.4)")
+    parser.add_argument("-n", type=int, default=3, help="runs per group")
+    args = parser.parse_args()
+
+    # override host when provided
+    global OLLAMA_URL
+    if args.cmd == "ip":
+        host = args.host
+        base = host if host.startswith("http") else f"http://{host}:11434"
+        OLLAMA_URL = f"{base.rstrip('/')}/api/chat"
+
+    a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=args.n)
+    b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=args.n)
     a_line = f"A (no schema in prompt): {a_ok}/{a_n}"
     b_line = f"B (schema in prompt): {b_ok}/{b_n}"
     a_line += f" | avg latency: {a_avg:.1f} ms" if a_avg is not None else " | avg latency: N/A"

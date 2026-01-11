@@ -3,16 +3,17 @@ import time
 from pathlib import Path
 from typing import List
 
+import argparse
 from openai import OpenAI
 from pydantic import BaseModel
 from jsonschema import validate, ValidationError
 from tqdm import trange
 
 # 指向 Ollama 的 OpenAI 相容端點
-client = OpenAI(
-    base_url='http://35.206.243.165:11434/v1/',
-    api_key='ollama',  # required but ignored
-)
+def make_client(base_host: str | None = None) -> OpenAI:
+    base = base_host if base_host else 'http://35.206.243.165:11434'
+    base = base if base.startswith('http') else f'http://{base}:11434'
+    return OpenAI(base_url=f"{base.rstrip('/')}/v1/", api_key='ollama')
 
 class Step(BaseModel):
     explanation: str
@@ -59,7 +60,8 @@ def _write_log(label: str, idx: int, payload: dict):
         pass
 
 
-def call_and_parse(prompt_sys: str, prompt_user: str, *, timeout: int = 60):
+def call_and_parse(prompt_sys: str, prompt_user: str, *, timeout: int = 60, client: OpenAI | None = None):
+    client = client or make_client()
     start = time.perf_counter()
     res = client.responses.parse(
         model="qwen2.5:7b",
@@ -106,4 +108,12 @@ def run(label: str, n: int = 5):
 
 
 if __name__ == "__main__":
-    run("openai-compat", n=5)
+    parser = argparse.ArgumentParser(description="OpenAI-compatible test with parsing + logs")
+    sub = parser.add_subparsers(dest="cmd")
+    ipsp = sub.add_parser("ip", help="set VM public IP or host")
+    ipsp.add_argument("host", help="VM public IP or hostname (e.g., 1.2.3.4)")
+    parser.add_argument("-n", type=int, default=5, help="runs")
+    args = parser.parse_args()
+
+    cli = make_client(args.host) if args.cmd == "ip" else make_client()
+    run("openai-compat", n=args.n)
