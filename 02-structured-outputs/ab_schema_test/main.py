@@ -153,17 +153,11 @@ def run(label, use_schema_in_prompt, n=20, api_url: str | None = None):
     return ok, n, avg_ms
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="AB test for Ollama structured outputs")
-    sub = parser.add_subparsers(dest="cmd")
-    ipsp = sub.add_parser("ip", help="set VM public IP or host")
-    ipsp.add_argument("host", help="VM public IP or hostname (e.g., 1.2.3.4)")
-    ipsp.add_argument("-n", type=int, help="runs per group")
+    parser = argparse.ArgumentParser(description="AB test (env-only) for Ollama structured outputs")
     parser.add_argument("-n", type=int, default=3, help="runs per group")
     args = parser.parse_args()
 
-    env_host = os.getenv("OLLAMA_HOST")
-    host = args.host if args.cmd == "ip" else env_host
-    api_url = make_ollama_url(host)
+    base_url, api_url = resolve_base_url()
 
     a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=args.n, api_url=api_url)
     b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=args.n, api_url=api_url)

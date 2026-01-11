@@ -26,9 +26,11 @@
 uv sync
 ```
 
-#### 3) 指定 VM IP 執行（本機）
+#### 3) 設定環境變數並執行（本機）
+本實驗依賴 [01-gce-ollama（Lab 01）](../01-gce-ollama/README.md#%E5%A4%B1%E6%95%97%E6%8E%92%E6%9F%A5) 已完成且可對外連線。
 ```bash
-uv run main.py ip <VM_PUBLIC_IP> -n 5
+export OLLAMA_BASE_URL=http://<VM_PUBLIC_IP>:11434
+uv run main.py -n 5
 ```
 
 輸出與紀錄
