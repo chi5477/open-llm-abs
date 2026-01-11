@@ -8,7 +8,10 @@ import argparse
 from jsonschema import validate, ValidationError
 from tqdm import trange
 
-OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
+def make_ollama_url(base_host: str | None = None) -> str:
+    host = base_host or os.getenv("OLLAMA_HOST") or "127.0.0.1"
+    base = host if str(host).startswith("http") else f"http://{host}:11434"
+    return f"{base.rstrip('/')}/api/chat"
 MODEL = "qwen2.5:7b"
 
 schema = {
@@ -58,7 +61,7 @@ base_prompt = (
     "注意：我可能會拿去做資料驗證，所以格式要很準。"
 )
 
-def call_ollama(prompt, use_schema_in_prompt, *, retries: int = 3, timeout: int = 120):
+def call_ollama(prompt, use_schema_in_prompt, *, retries: int = 3, timeout: int = 120, api_url: str | None = None):
     if use_schema_in_prompt:
         prompt = (
             base_prompt
@@ -78,7 +81,8 @@ def call_ollama(prompt, use_schema_in_prompt, *, retries: int = 3, timeout: int 
         attempt += 1
         start = time.perf_counter()
         try:
-            res = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
+            url = api_url or make_ollama_url()
+            res = requests.post(url, json=payload, timeout=timeout)
             elapsed = time.perf_counter() - start
             res.raise_for_status()
             return res.json()["message"]["content"], elapsed
@@ -109,12 +113,12 @@ def _write_log(label: str, idx: int, payload: dict):
         pass
 
 
-def run(label, use_schema_in_prompt, n=20):
+def run(label, use_schema_in_prompt, n=20, api_url: str | None = None):
     ok = 0
     total_ms = 0.0
     for i in trange(n, desc=label):
         try:
-            content, elapsed = call_ollama(base_prompt, use_schema_in_prompt)
+            content, elapsed = call_ollama(base_prompt, use_schema_in_prompt, api_url=api_url)
             valid, _ = is_valid_json(content)
             _write_log(label, i, {
                 "label": label,
@@ -146,20 +150,12 @@ if __name__ == "__main__":
     parser.add_argument("-n", type=int, default=3, help="runs per group")
     args = parser.parse_args()
 
-    # override host when provided (or from env), fallback to localhost
-    global OLLAMA_URL
     env_host = os.getenv("OLLAMA_HOST")
-    if args.cmd == "ip":
-        host = args.host
-    elif env_host:
-        host = env_host
-    else:
-        host = "127.0.0.1"
-    base = host if host.startswith("http") else f"http://{host}:11434"
-    OLLAMA_URL = f"{base.rstrip('/')}/api/chat"
+    host = args.host if args.cmd == "ip" else env_host
+    api_url = make_ollama_url(host)
 
-    a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=args.n)
-    b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=args.n)
+    a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=args.n, api_url=api_url)
+    b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=args.n, api_url=api_url)
     a_line = f"A (no schema in prompt): {a_ok}/{a_n}"
     b_line = f"B (schema in prompt): {b_ok}/{b_n}"
     a_line += f" | avg latency: {a_avg:.1f} ms" if a_avg is not None else " | avg latency: N/A"
