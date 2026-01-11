@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from datetime import datetime
 import time
 import requests
 import argparse
@@ -114,11 +115,32 @@ LOG_DIR = Path(__file__).parent / "log"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _write_log(label: str, idx: int, payload: dict):
-    fname = LOG_DIR / f"{label.lower()}_{idx:03d}.json"
+def _open_session_logs(label: str, base_url: str, api_url: str, n: int, timeout: int, retries: int):
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    txt = LOG_DIR / f"{label.lower()}_{ts}.txt"
+    jsl = LOG_DIR / f"{label.lower()}_{ts}.jsonl"
     try:
-        with fname.open("w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        with txt.open("a", encoding="utf-8") as f:
+            f.write(f"session_start={ts}\n")
+            f.write(f"base_url={base_url}\napi_url={api_url}\nmodel={MODEL}\n")
+            f.write(f"n={n} timeout={timeout}s retries={retries}\n\n")
+    except Exception:
+        pass
+    return txt, jsl
+
+
+def _append_txt(txt_path: Path, line: str):
+    try:
+        with txt_path.open("a", encoding="utf-8") as f:
+            f.write(line.rstrip("\n") + "\n")
+    except Exception:
+        pass
+
+
+def _append_jsonl(jsonl_path: Path, obj: dict):
+    try:
+        with jsonl_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(obj, ensure_ascii=False) + "\n")
     except Exception:
         pass
 
@@ -126,28 +148,43 @@ def _write_log(label: str, idx: int, payload: dict):
 def run(label, use_schema_in_prompt, n=20, api_url: str | None = None):
     ok = 0
     total_ms = 0.0
+    base_url = (api_url or "").split("/api/chat")[0]
+    txt_path, jsonl_path = _open_session_logs(
+        label=label,
+        base_url=base_url,
+        api_url=api_url or "",
+        n=n,
+        timeout=120,
+        retries=3,
+    )
     for i in trange(n, desc=label):
         try:
             content, elapsed = call_ollama(base_prompt, use_schema_in_prompt, api_url=api_url)
             valid, _ = is_valid_json(content)
-            _write_log(label, i, {
+            _append_txt(txt_path, f"[{i}] elapsed_ms={elapsed*1000:.1f} valid={bool(valid)}")
+            _append_jsonl(jsonl_path, {
                 "label": label,
                 "index": i,
                 "use_schema_in_prompt": use_schema_in_prompt,
                 "elapsed_ms": round(elapsed * 1000.0, 1),
                 "valid": bool(valid),
                 "raw": content,
+                "base_url": base_url,
+                "api_url": api_url,
             })
             if valid:
                 ok += 1
                 total_ms += elapsed * 1000.0
         except Exception as e:
             # 計作失敗
-            _write_log(label, i, {
+            _append_txt(txt_path, f"[{i}] error={str(e)}")
+            _append_jsonl(jsonl_path, {
                 "label": label,
                 "index": i,
                 "use_schema_in_prompt": use_schema_in_prompt,
                 "error": str(e),
+                "base_url": base_url,
+                "api_url": api_url,
             })
     avg_ms = (total_ms / ok) if ok else None
     return ok, n, avg_ms
