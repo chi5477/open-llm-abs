@@ -1,97 +1,75 @@
-import os
 import json
 import time
-import requests
-from jsonschema import validate, ValidationError
+from pathlib import Path
+from typing import List
+
+from openai import OpenAI
+from pydantic import BaseModel
 from tqdm import trange
 
-# 使用 OpenAI-compatible endpoint。
-# 你可以設成官方 https://api.openai.com/v1 或者其他相容端點。
-OPENAI_BASE = os.getenv("OPENAI_BASE", "https://api.openai.com/v1")
-OPENAI_KEY = os.getenv("OPENAI_API_KEY", "")
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini-2024-07-18")
-
-schema = {
-    "name": "PeopleBatch",
-    "schema": {
-        "type": "object",
-        "properties": {
-            "request_id": {"type": "string", "pattern": "^REQ-[0-9]{4}$"},
-            "items": {
-                "type": "array",
-                "minItems": 3,
-                "maxItems": 3,
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "name": {"type": "string", "minLength": 2, "maxLength": 12},
-                        "age": {"type": "integer", "minimum": 18, "maximum": 65},
-                        "city": {"type": "string", "enum": ["Taipei", "Tokyo", "Seoul"]},
-                        "role": {"type": "string", "enum": ["engineer", "designer", "pm"]},
-                        "skills": {
-                            "type": "array",
-                            "minItems": 2,
-                            "maxItems": 4,
-                            "items": {"type": "string", "minLength": 2, "maxLength": 10},
-                        },
-                        "meta": {
-                            "type": "object",
-                            "properties": {
-                                "active": {"type": "boolean"},
-                                "score": {"type": "number", "minimum": 0, "maximum": 100},
-                            },
-                            "required": ["active", "score"],
-                            "additionalProperties": False,
-                        },
-                    },
-                    "required": ["name", "age", "city", "role", "skills", "meta"],
-                    "additionalProperties": False,
-                },
-            },
-            "notes": {"type": "string", "maxLength": 40},
-        },
-        "required": ["request_id", "items", "notes"],
-        "additionalProperties": False,
-    },
-    "strict": True,
-}
-
-prompt = (
-    "請產出 3 筆人員資料，每筆都有 name/age/city/role/skills/meta。"
-    "請附上一段 notes，內容不超過 40 字。"
-    "使用繁體中文內容；只回傳 JSON，符合 schema。"
+# 指向 Ollama 的 OpenAI 相容端點
+client = OpenAI(
+    base_url='http://35.206.243.165:11434/v1/',
+    api_key='ollama',  # required but ignored
 )
 
-def call_openai(n=5, timeout=60):
-    headers = {
-        "Authorization": f"Bearer {OPENAI_KEY}",
-        "Content-Type": "application/json",
-    }
-    url = f"{OPENAI_BASE}/responses"
-    payload = {
-        "model": MODEL,
-        "input": prompt,
-        "response_format": {"type": "json_schema", "json_schema": schema},
-    }
-    ok, total_ms = 0, 0.0
-    for _ in trange(n, desc="OpenAI json_schema"):
-        start = time.perf_counter()
-        res = requests.post(url, headers=headers, json=payload, timeout=timeout)
-        elapsed = time.perf_counter() - start
-        res.raise_for_status()
-        data = res.json()
-        text = data.get("output", {}).get("content", [{}])[0].get("text", "")
+class Step(BaseModel):
+    explanation: str
+    output: str
+
+class MathReasoning(BaseModel):
+    steps: List[Step]
+    final_answer: str
+
+LOG_DIR = Path(__file__).parent / "log"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _write_log(label: str, idx: int, payload: dict):
+    fname = LOG_DIR / f"{label.lower()}_{idx:03d}.json"
+    try:
+        with fname.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def call_and_parse(prompt_sys: str, prompt_user: str, *, timeout: int = 60):
+    start = time.perf_counter()
+    res = client.responses.parse(
+        model="qwen2.5:7b",
+        input=[
+            {"role": "system", "content": prompt_sys},
+            {"role": "user", "content": prompt_user},
+        ],
+        text_format=MathReasoning,
+        timeout=timeout,
+    )
+    elapsed = time.perf_counter() - start
+    return res, elapsed
+
+
+def run(label: str, n: int = 5):
+    sys_prompt = "You are a helpful math tutor. Guide the user through the solution step by step."
+    user_prompt = "how can I solve 8x + 7 = -23"
+    ok = 0
+    total_ms = 0.0
+    for i in trange(n, desc=label):
         try:
-            obj = json.loads(text)
-            validate(instance=obj, schema=schema["schema"])  # local validation
+            res, elapsed = call_and_parse(sys_prompt, user_prompt)
+            parsed = res.output_parsed
             ok += 1
             total_ms += elapsed * 1000.0
-        except (json.JSONDecodeError, ValidationError):
-            pass
+            _write_log(label, i, {
+                "elapsed_ms": round(elapsed * 1000.0, 1),
+                "raw": res.model_dump(mode="json"),
+                "parsed": parsed.model_dump(mode="json"),
+            })
+        except Exception as e:
+            _write_log(label, i, {"error": str(e)})
     avg = (total_ms / ok) if ok else None
-    print(f"OpenAI json_schema pass: {ok}/{n} | avg latency: {avg:.1f} ms" if avg else f"OpenAI json_schema pass: {ok}/{n} | avg latency: N/A")
+    print(f"{label}: {ok}/{n} | avg latency: {avg:.1f} ms" if avg else f"{label}: {ok}/{n} | avg latency: N/A")
+
 
 if __name__ == "__main__":
-    assert OPENAI_KEY, "請設 OPENAI_API_KEY 環境變數"
-    call_openai(n=5)
-
+    run("openai-compat", n=5)
