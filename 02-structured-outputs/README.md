@@ -25,7 +25,7 @@
 ```bash
 uv init ab_schema_test
 cd ab_schema_test
-uv add requests jsonschema
+uv add requests jsonschema tqdm
 ```
 
 
