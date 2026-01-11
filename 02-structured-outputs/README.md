@@ -52,7 +52,7 @@ uv run main.py -n 5
 ### 步驟
 #### 1) 準備環境
 ```bash
-cd 02-structured-outputs/openai_schema_test
+cd 02-structured-outputs/ollama_openai_compatibility_schema
 uv sync
 ```
 
@@ -63,7 +63,7 @@ uv run main.py -n 5
 ```
 
 輸出與紀錄
-- 每次呼叫會寫入 `02-structured-outputs/openai_schema_test/log/`，產生：
+- 每次呼叫會寫入 `02-structured-outputs/ollama_openai_compatibility_schema/log/`，產生：
   - `<label>_YYYYMMDD_HHMMSS.txt`：session 概要（base/api url、model、n、timeout/retries）與逐回合摘要
   - `<label>_YYYYMMDD_HHMMSS.jsonl`：每回合一行，包含 raw/valid/elapsed_ms/base_url/api_url
 - 指令選項：`-n` 控制執行次數（預設 5）。

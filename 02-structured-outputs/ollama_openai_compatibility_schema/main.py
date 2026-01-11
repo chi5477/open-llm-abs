@@ -182,5 +182,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="OpenAI-compatible schema validation with session logs (env-only)")
     parser.add_argument("-n", type=int, default=5, help="runs")
     args = parser.parse_args()
-    run("openai-compat", n=args.n)
-
+    run("openai-compatibility", n=args.n)
