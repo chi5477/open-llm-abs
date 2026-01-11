@@ -11,7 +11,8 @@ from tqdm import trange
 
 # 指向 Ollama 的 OpenAI 相容端點
 def make_client(base_host: str | None = None) -> OpenAI:
-    base = base_host if base_host else 'http://35.206.243.165:11434'
+    import os
+    base = base_host or os.getenv('OLLAMA_HOST') or '127.0.0.1'
     base = base if base.startswith('http') else f'http://{base}:11434'
     return OpenAI(base_url=f"{base.rstrip('/')}/v1/", api_key='ollama')
 

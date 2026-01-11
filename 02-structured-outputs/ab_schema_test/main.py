@@ -8,7 +8,7 @@ import argparse
 from jsonschema import validate, ValidationError
 from tqdm import trange
 
-OLLAMA_URL = "http://35.206.243.165:11434/api/chat"
+OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
 MODEL = "qwen2.5:7b"
 
 schema = {
@@ -146,12 +146,17 @@ if __name__ == "__main__":
     parser.add_argument("-n", type=int, default=3, help="runs per group")
     args = parser.parse_args()
 
-    # override host when provided
+    # override host when provided (or from env), fallback to localhost
     global OLLAMA_URL
+    env_host = os.getenv("OLLAMA_HOST")
     if args.cmd == "ip":
         host = args.host
-        base = host if host.startswith("http") else f"http://{host}:11434"
-        OLLAMA_URL = f"{base.rstrip('/')}/api/chat"
+    elif env_host:
+        host = env_host
+    else:
+        host = "127.0.0.1"
+    base = host if host.startswith("http") else f"http://{host}:11434"
+    OLLAMA_URL = f"{base.rstrip('/')}/api/chat"
 
     a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=args.n)
     b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=args.n)
