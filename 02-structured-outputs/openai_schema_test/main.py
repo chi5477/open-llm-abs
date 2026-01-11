@@ -77,14 +77,14 @@ def call_and_parse(prompt_sys: str, prompt_user: str, *, timeout: int = 60, clie
     return res, elapsed
 
 
-def run(label: str, n: int = 5):
+def run(label: str, n: int = 5, client: OpenAI | None = None):
     sys_prompt = "You are a helpful math tutor. Guide the user through the solution step by step."
     user_prompt = "how can I solve 8x + 7 = -23"
     ok = 0
     total_ms = 0.0
     for i in trange(n, desc=label):
         try:
-            res, elapsed = call_and_parse(sys_prompt, user_prompt)
+            res, elapsed = call_and_parse(sys_prompt, user_prompt, client=client)
             parsed = res.output_parsed
             parsed_json = parsed.model_dump(mode="json")
             # 本地 JSON schema 驗證
@@ -118,5 +118,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     cli = make_client(args.host) if args.cmd == "ip" else make_client()
-    runs = args.n if getattr(args, "n", None) else (args.n)
-    run("openai-compat", n=runs)
+    run("openai-compat", n=args.n, client=cli)
