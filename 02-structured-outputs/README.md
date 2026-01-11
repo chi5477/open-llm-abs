@@ -47,7 +47,25 @@ uv run main.py
 - 已準備 JSON schema 與測試 prompt
 
 ### 步驟
-- 待補（Python 範例與呼叫方式）
+#### 1) 準備環境
+```bash
+cd 02-structured-outputs/openai_schema_test
+python -m venv .venv && source .venv/bin/activate
+pip install -e .
+```
+
+#### 2) 設定環境變數
+```bash
+export OPENAI_API_KEY=...          # 必填
+# 以下可選，若使用 OpenAI 相容端點：
+# export OPENAI_BASE=https://api.openai.com/v1
+# export OPENAI_MODEL=gpt-4o-mini-2024-07-18
+```
+
+#### 3) 執行測試
+```bash
+python main.py
+```
 
 ### 成功判斷
 - 待補（固定格式驗證與錯誤處理）
