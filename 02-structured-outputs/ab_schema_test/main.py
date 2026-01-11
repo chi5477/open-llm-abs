@@ -1,7 +1,7 @@
 import json
-import random
 import requests
 from jsonschema import validate, ValidationError
+from tqdm import trange
 
 OLLAMA_URL = "http://35.206.243.165:11434/api/chat"
 MODEL = "qwen2.5:7b"
@@ -47,10 +47,10 @@ def is_valid_json(text):
 
 def run(label, use_schema_in_prompt, n=20):
     ok = 0
-    for _ in range(n):
+    for _ in trange(n, desc=label):
         content = call_ollama(base_prompt, use_schema_in_prompt)
         valid, _ = is_valid_json(content)
-        ok += 1 if valid else 0
+        ok += valid
     return ok, n
 
 if __name__ == "__main__":
