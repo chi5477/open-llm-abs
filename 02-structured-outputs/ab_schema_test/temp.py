@@ -1,0 +1,119 @@
+import json
+import time
+import requests
+from jsonschema import validate, ValidationError
+from tqdm import trange
+
+OLLAMA_URL = "http://35.206.243.165:11434/api/chat"
+MODEL = "qwen2.5:7b"
+
+schema = {
+    "type": "object",
+    "properties": {
+        "request_id": {"type": "string", "pattern": "^REQ-[0-9]{4}$"},
+        "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "minLength": 2, "maxLength": 12},
+                    "age": {"type": "integer", "minimum": 18, "maximum": 65},
+                    "city": {"type": "string", "enum": ["Taipei", "Tokyo", "Seoul"]},
+                    "role": {"type": "string", "enum": ["engineer", "designer", "pm"]},
+                    "skills": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 4,
+                        "items": {"type": "string", "minLength": 2, "maxLength": 10},
+                    },
+                    "meta": {
+                        "type": "object",
+                        "properties": {
+                            "active": {"type": "boolean"},
+                            "score": {"type": "number", "minimum": 0, "maximum": 100},
+                        },
+                        "required": ["active", "score"],
+                        "additionalProperties": False,
+                    },
+                },
+                "required": ["name", "age", "city", "role", "skills", "meta"],
+                "additionalProperties": False,
+            },
+        },
+        "notes": {"type": "string", "maxLength": 40},
+    },
+    "required": ["request_id", "items", "notes"],
+    "additionalProperties": False,
+}
+
+base_prompt = (
+    "請產出 3 筆人員資料，每筆都有 name/age/city/role/skills/meta。"
+    "請附上一段 notes，內容不超過 40 字。"
+    "注意：我可能會拿去做資料驗證，所以格式要很準。"
+)
+
+def call_ollama(prompt, use_schema_in_prompt, *, retries: int = 3, timeout: int = 30):
+    if use_schema_in_prompt:
+        prompt = (
+            base_prompt
+            + "\\n請嚴格依照以下 JSON schema 輸出：\\n"
+            + json.dumps(schema, ensure_ascii=False)
+        )
+    payload = {
+        "model": MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "format": schema,
+        "stream": False,
+        "options": {"temperature": 0.7},
+    }
+    attempt = 0
+    last_err = None
+    while attempt < retries:
+        attempt += 1
+        start = time.perf_counter()
+        try:
+            res = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
+            elapsed = time.perf_counter() - start
+            res.raise_for_status()
+            return res.json()["message"]["content"], elapsed
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as e:
+            last_err = e
+            # 簡單退避：1s, 2s, 3s
+            time.sleep(attempt)
+    raise last_err
+
+def is_valid_json(text):
+    try:
+        data = json.loads(text)
+        validate(instance=data, schema=schema)
+        return True, data
+    except (json.JSONDecodeError, ValidationError):
+        return False, None
+
+def run(label, use_schema_in_prompt, n=20):
+    ok = 0
+    total_ms = 0.0
+    for _ in trange(n, desc=label):
+        try:
+            content, elapsed = call_ollama(base_prompt, use_schema_in_prompt)
+            valid, _ = is_valid_json(content)
+            if valid:
+                ok += 1
+                total_ms += elapsed * 1000.0
+        except Exception:
+            # 計作失敗
+            pass
+    avg_ms = (total_ms / ok) if ok else None
+    return ok, n, avg_ms
+
+if __name__ == "__main__":
+    a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=20)
+    b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=20)
+    a_line = f"A (no schema in prompt): {a_ok}/{a_n}"
+    b_line = f"B (schema in prompt): {b_ok}/{b_n}"
+    a_line += f" | avg latency: {a_avg:.1f} ms" if a_avg is not None else " | avg latency: N/A"
+    b_line += f" | avg latency: {b_avg:.1f} ms" if b_avg is not None else " | avg latency: N/A"
+    print(a_line)
+    print(b_line)
