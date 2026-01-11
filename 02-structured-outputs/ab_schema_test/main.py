@@ -56,7 +56,7 @@ base_prompt = (
     "注意：我可能會拿去做資料驗證，所以格式要很準。"
 )
 
-def call_ollama(prompt, use_schema_in_prompt, *, retries: int = 3, timeout: int = 30):
+def call_ollama(prompt, use_schema_in_prompt, *, retries: int = 3, timeout: int = 120):
     if use_schema_in_prompt:
         prompt = (
             base_prompt
@@ -137,8 +137,8 @@ def run(label, use_schema_in_prompt, n=20):
     return ok, n, avg_ms
 
 if __name__ == "__main__":
-    a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=20)
-    b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=20)
+    a_ok, a_n, a_avg = run("A", use_schema_in_prompt=False, n=3)
+    b_ok, b_n, b_avg = run("B", use_schema_in_prompt=True, n=3)
     a_line = f"A (no schema in prompt): {a_ok}/{a_n}"
     b_line = f"B (schema in prompt): {b_ok}/{b_n}"
     a_line += f" | avg latency: {a_avg:.1f} ms" if a_avg is not None else " | avg latency: N/A"
