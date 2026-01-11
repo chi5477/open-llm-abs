@@ -5,6 +5,7 @@ from typing import List
 
 from openai import OpenAI
 from pydantic import BaseModel
+from jsonschema import validate, ValidationError
 from tqdm import trange
 
 # 指向 Ollama 的 OpenAI 相容端點
@@ -23,6 +24,30 @@ class MathReasoning(BaseModel):
 
 LOG_DIR = Path(__file__).parent / "log"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# 對應 MathReasoning 的 JSON schema，供本地驗證
+MATH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "explanation": {"type": "string"},
+                    "output": {"type": "string"},
+                },
+                "required": ["explanation", "output"],
+                "additionalProperties": False,
+            },
+        },
+        "final_answer": {"type": "string"},
+    },
+    "required": ["steps", "final_answer"],
+    "additionalProperties": False,
+}
 
 
 def _write_log(label: str, idx: int, payload: dict):
@@ -58,12 +83,21 @@ def run(label: str, n: int = 5):
         try:
             res, elapsed = call_and_parse(sys_prompt, user_prompt)
             parsed = res.output_parsed
-            ok += 1
-            total_ms += elapsed * 1000.0
+            parsed_json = parsed.model_dump(mode="json")
+            # 本地 JSON schema 驗證
+            try:
+                validate(instance=parsed_json, schema=MATH_SCHEMA)
+                ok += 1
+                total_ms += elapsed * 1000.0
+                valid = True
+            except ValidationError as ve:
+                valid = False
+                # 仍然寫入 log 以便比對
             _write_log(label, i, {
                 "elapsed_ms": round(elapsed * 1000.0, 1),
                 "raw": res.model_dump(mode="json"),
-                "parsed": parsed.model_dump(mode="json"),
+                "parsed": parsed_json,
+                "valid": valid,
             })
         except Exception as e:
             _write_log(label, i, {"error": str(e)})
