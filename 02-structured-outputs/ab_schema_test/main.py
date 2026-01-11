@@ -3,15 +3,25 @@ import os
 from pathlib import Path
 import time
 import requests
-import sys
 import argparse
 from jsonschema import validate, ValidationError
 from tqdm import trange
 
-def make_ollama_url(base_host: str | None = None) -> str:
-    host = base_host or os.getenv("OLLAMA_HOST") or "127.0.0.1"
-    base = host if str(host).startswith("http") else f"http://{host}:11434"
-    return f"{base.rstrip('/')}/api/chat"
+def resolve_base_url() -> tuple[str, str]:
+    raw = os.getenv("OLLAMA_BASE_URL")
+    if not raw:
+        print(
+            "環境變數 OLLAMA_BASE_URL 未設定，請先設定後再執行\n"
+            "範例：\n"
+            "  export OLLAMA_BASE_URL=http://<VM_PUBLIC_IP>:11434\n"
+            "或（HTTPS 範例）：\n"
+            "  export OLLAMA_BASE_URL=https://<your-domain>:11434\n",
+            flush=True,
+        )
+        raise SystemExit(2)
+    base = raw.rstrip("/")
+    api = base if base.endswith("/api/chat") else f"{base}/api/chat"
+    return base, api
 MODEL = "qwen2.5:7b"
 
 schema = {
@@ -81,7 +91,7 @@ def call_ollama(prompt, use_schema_in_prompt, *, retries: int = 3, timeout: int 
         attempt += 1
         start = time.perf_counter()
         try:
-            url = api_url or make_ollama_url()
+            url = api_url
             res = requests.post(url, json=payload, timeout=timeout)
             elapsed = time.perf_counter() - start
             res.raise_for_status()

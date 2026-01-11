@@ -1,1 +1,0 @@
-{"model":"qwen2.5:7b","created_at":"2026-01-11T09:10:11.711124595Z","message":{"role":"assistant","content":"{\n\n\n}"},"done":true,"done_reason":"stop","total_duration":7702799855,"load_duration":4957963922,"prompt_eval_count":36,"prompt_eval_duration":2308771496,"eval_count":3,"eval_duration":266068271}

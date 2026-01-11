@@ -23,49 +23,45 @@
 
 #### 2) 準備 Python 套件（本機執行）
 ```bash
-uv init ab_schema_test
-cd ab_schema_test
-uv add requests jsonschema tqdm
+uv sync
 ```
 
-
-#### 4) 執行 A/B 測試（本機執行）
+#### 3) 指定 VM IP 執行（本機）
 ```bash
-uv run main.py
+uv run main.py ip <VM_PUBLIC_IP> -n 5
 ```
+
+輸出與紀錄
+- 每次呼叫會寫入 `02-structured-outputs/ab_schema_test/log/`，含 raw/valid/elapsed_ms。
+- 指令選項：`-n` 控制每組執行次數（預設 3）。
 
 ### 成功判斷
 - A/B 皆能穩定回傳 JSON
 - B 組（prompt 放 schema）通過率明顯高於 A 組
 
+
 ## 實驗 2.2：Ollama compatibility + OpenAI API JSON schema
 ### 目的
-驗證 OpenAI API 的 JSON schema 輸出是否能固定格式回傳。
+驗證可不可以透過ollala compatibility 做到 json schema
 
 ### 前置需求
-- 具備 OpenAI API 可用的環境與金鑰
 - 已準備 JSON schema 與測試 prompt
 
 ### 步驟
 #### 1) 準備環境
 ```bash
-cd 02-structured-outputs/openai_schema_test
-python -m venv .venv && source .venv/bin/activate
-pip install -e .
+uv sync
 ```
 
-#### 2) 設定環境變數
+#### 3) 指定 VM IP 執行 (我們只會透過ollama + open ai api)
 ```bash
-export OPENAI_API_KEY=...          # 必填
-# 以下可選，若使用 OpenAI 相容端點：
-# export OPENAI_BASE=https://api.openai.com/v1
-# export OPENAI_MODEL=gpt-4o-mini-2024-07-18
+# 使用 uv（若已安裝 uv）
+uv run main.py ip <VM_PUBLIC_IP> -n 5
 ```
 
-#### 3) 執行測試
-```bash
-python main.py
-```
+輸出與紀錄
+- 每次呼叫會寫入 `02-structured-outputs/openai_schema_test/log/`，含 raw/parsed/valid/elapsed_ms。
+- 指令選項：`-n` 控制執行次數（預設 5）。
 
 ### 成功判斷
 - 待補（固定格式驗證與錯誤處理）
